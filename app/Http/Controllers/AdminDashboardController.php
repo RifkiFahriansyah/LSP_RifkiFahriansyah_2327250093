@@ -30,7 +30,7 @@ class AdminDashboardController extends Controller
                 });
             })
             ->latest()
-            ->paginate(10, ['*'], 'accounts_page')
+            ->paginate(5, ['*'], 'accounts_page')
             ->withQueryString()
             ->fragment('antrean-akun');
 
@@ -46,7 +46,7 @@ class AdminDashboardController extends Controller
                 });
             })
             ->latest()
-            ->paginate(10, ['*'], 'applications_page')
+            ->paginate(5, ['*'], 'applications_page')
             ->withQueryString()
             ->fragment('antrean-pengajuan');
 
@@ -63,7 +63,7 @@ class AdminDashboardController extends Controller
                 });
             })
             ->latest()
-            ->paginate(10, ['*'], 'payments_page')
+            ->paginate(5, ['*'], 'payments_page')
             ->withQueryString()
             ->fragment('antrean-pembayaran');
 
@@ -77,7 +77,7 @@ class AdminDashboardController extends Controller
                 });
             })
             ->latest()
-            ->paginate(10, ['*'], 'announcements_page')
+            ->paginate(5, ['*'], 'announcements_page')
             ->withQueryString()
             ->fragment('kelola-pengumuman');
 

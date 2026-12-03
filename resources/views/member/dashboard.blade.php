@@ -5,7 +5,7 @@
 @section('content')
 <div class="space-y-8">
     {{-- Header & Ringkasan Aksi Utama --}}
-    <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <section id="pengumuman-member" class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div class="flex flex-col justify-between gap-4 md:flex-row md:items-center">
             <div>
                 <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Progres Pendaftaran</p>
@@ -332,6 +332,11 @@
                     <div class="mt-4 space-y-4">
                         @foreach ($announcements as $announcement)
                             <article class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                                @if ($announcement->image_path)
+                                    <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($announcement->image_path) }}"
+                                         alt="Gambar pengumuman {{ $announcement->title }}"
+                                         class="mb-3 max-h-48 w-full rounded-lg object-cover">
+                                @endif
                                 <div class="flex items-center justify-between gap-2 text-xs">
                                     <span class="rounded-full bg-slate-900 px-2.5 py-0.5 font-semibold text-lime-400">
                                         {{ $announcement->category }}
@@ -345,6 +350,11 @@
                             </article>
                         @endforeach
                     </div>
+                    @if ($announcements->hasPages())
+                        <div class="mt-4 border-t border-slate-200 pt-4">
+                            {{ $announcements->links() }}
+                        </div>
+                    @endif
                 @endif
             </section>
         </aside>

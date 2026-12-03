@@ -186,6 +186,11 @@
                 <div class="mt-6 grid gap-5 md:grid-cols-3">
                     @foreach ($announcements as $announcement)
                         <article class="rounded-2xl border border-zinc-800 bg-zinc-900 p-6">
+                            @if ($announcement->image_path)
+                                <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($announcement->image_path) }}"
+                                     alt="Gambar pengumuman {{ $announcement->title }}"
+                                     class="mb-4 max-h-48 w-full rounded-xl object-cover">
+                            @endif
                             <div class="flex items-center justify-between gap-2 text-xs">
                                 <span class="rounded-full bg-lime-400/15 px-2.5 py-0.5 font-semibold text-lime-300">
                                     {{ $announcement->category }}

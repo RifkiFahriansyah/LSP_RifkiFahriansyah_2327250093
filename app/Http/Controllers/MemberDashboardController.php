@@ -24,8 +24,9 @@ class MemberDashboardController extends Controller
         $announcements = Announcement::query()
             ->where('is_published', true)
             ->latest('published_at')
-            ->take(5)
-            ->get();
+            ->paginate(5)
+            ->withQueryString()
+            ->fragment('pengumuman-member');
 
         $packages = MemberApplication::PACKAGES;
         $paymentMethods = Payment::METHODS;

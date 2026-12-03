@@ -12,7 +12,7 @@
     </div>
 
     <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <form method="POST" action="{{ route('admin.announcements.store') }}" class="space-y-4">
+        <form method="POST" action="{{ route('admin.announcements.store') }}" enctype="multipart/form-data" class="space-y-4">
             @csrf
 
             <div>
@@ -37,6 +37,13 @@
                 <textarea id="content" name="content" rows="5" required
                           class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
                           placeholder="Tulis informasi lengkap untuk calon member dan anggota...">{{ old('content') }}</textarea>
+            </div>
+
+            <div>
+                <label for="image" class="block text-sm font-semibold text-slate-800">Gambar (opsional)</label>
+                <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp"
+                       class="mt-1.5 block w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-semibold">
+                <p class="mt-1 text-xs text-slate-500">Format JPG, PNG, atau WebP; ukuran maksimal 2 MB.</p>
             </div>
 
             <div class="flex items-center gap-2.5">

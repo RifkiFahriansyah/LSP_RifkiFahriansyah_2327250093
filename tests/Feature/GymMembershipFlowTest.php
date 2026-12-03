@@ -205,7 +205,7 @@ class GymMembershipFlowTest extends TestCase
             'membership_status' => MemberApplication::MEMBERSHIP_INACTIVE,
         ]);
 
-        $path = Storage::disk('local')->putFile('payment-proofs/' . $memberA->id, UploadedFile::fake()->image('proof.jpg'));
+        $path = Storage::disk('local')->putFile('payment-proofs/'.$memberA->id, UploadedFile::fake()->image('proof.jpg'));
         $paymentA = Payment::create([
             'member_application_id' => $appA->id,
             'user_id' => $memberA->id,
@@ -229,6 +229,8 @@ class GymMembershipFlowTest extends TestCase
 
     public function test_admin_can_crud_announcements(): void
     {
+        Storage::fake('public');
+
         $admin = User::factory()->create([
             'role' => User::ROLE_ADMIN,
             'account_status' => User::ACCOUNT_APPROVED,
@@ -238,24 +240,103 @@ class GymMembershipFlowTest extends TestCase
             'title' => 'Pengumuman Uji Coba',
             'category' => 'Umum',
             'content' => 'Isi pengumuman uji coba untuk member gym.',
+            'image' => UploadedFile::fake()->image('pengumuman.jpg'),
             'is_published' => '1',
         ])->assertRedirect(route('admin.dashboard', ['tab' => 'pengumuman']));
 
         $announcement = Announcement::where('title', 'Pengumuman Uji Coba')->firstOrFail();
+        $originalImagePath = $announcement->image_path;
+        $this->assertNotNull($originalImagePath);
+        Storage::disk('public')->assertExists($originalImagePath);
 
         $this->actingAs($admin)->put(route('admin.announcements.update', $announcement), [
             'title' => 'Pengumuman Diperbarui',
             'category' => 'Promo',
             'content' => 'Isi pengumuman setelah diperbarui oleh admin.',
+            'image' => UploadedFile::fake()->image('pengumuman-baru.png'),
             'is_published' => '1',
         ])->assertRedirect(route('admin.dashboard', ['tab' => 'pengumuman']));
 
         $this->assertEquals('Pengumuman Diperbarui', $announcement->fresh()->title);
+        $updatedImagePath = $announcement->fresh()->image_path;
+        $this->assertNotSame($originalImagePath, $updatedImagePath);
+        Storage::disk('public')->assertMissing($originalImagePath);
+        Storage::disk('public')->assertExists($updatedImagePath);
 
         $this->actingAs($admin)->delete(route('admin.announcements.destroy', $announcement))
             ->assertRedirect(route('admin.dashboard', ['tab' => 'pengumuman']));
 
         $this->assertDatabaseMissing('announcements', ['id' => $announcement->id]);
+        Storage::disk('public')->assertMissing($updatedImagePath);
+    }
+
+    public function test_admin_cannot_upload_a_non_image_announcement_attachment(): void
+    {
+        $admin = User::factory()->create([
+            'role' => User::ROLE_ADMIN,
+            'account_status' => User::ACCOUNT_APPROVED,
+        ]);
+
+        $this->actingAs($admin)->post(route('admin.announcements.store'), [
+            'title' => 'Pengumuman Uji Validasi',
+            'category' => 'Umum',
+            'content' => 'Isi pengumuman uji validasi gambar.',
+            'image' => UploadedFile::fake()->create('dokumen.pdf', 100, 'application/pdf'),
+            'is_published' => '1',
+        ])->assertSessionHasErrors('image');
+
+        $this->assertDatabaseMissing('announcements', [
+            'title' => 'Pengumuman Uji Validasi',
+        ]);
+    }
+
+    public function test_member_announcements_are_paginated_and_show_uploaded_images(): void
+    {
+        Storage::fake('public');
+
+        $member = User::factory()->create([
+            'role' => User::ROLE_MEMBER,
+            'account_status' => User::ACCOUNT_APPROVED,
+        ]);
+        $admin = User::factory()->create([
+            'role' => User::ROLE_ADMIN,
+            'account_status' => User::ACCOUNT_APPROVED,
+        ]);
+        $imagePath = 'announcements/member-image.jpg';
+        Storage::disk('public')->put($imagePath, 'image-content');
+
+        foreach (range(0, 7) as $index) {
+            Announcement::create([
+                'user_id' => $admin->id,
+                'title' => "Member Announcement {$index}",
+                'category' => 'Umum',
+                'content' => 'Informasi pengumuman untuk anggota gym.',
+                'image_path' => $index === 0 ? $imagePath : null,
+                'is_published' => true,
+                'published_at' => now()->subDays($index),
+            ]);
+        }
+
+        $pageOne = $this->actingAs($member)->get(route('member.dashboard'));
+        $pageOne->assertOk();
+        $pageOne->assertSee('Member Announcement 0');
+        $pageOne->assertSee('Member Announcement 4');
+        $pageOne->assertDontSee('Member Announcement 5');
+        $pageOne->assertSee('page=2');
+        $pageOne->assertSee(Storage::disk('public')->url($imagePath), false);
+
+        $pageTwo = $this->actingAs($member)->get(route('member.dashboard', ['page' => 2]));
+        $pageTwo->assertOk();
+        $pageTwo->assertSee('Member Announcement 5');
+        $pageTwo->assertSee('Member Announcement 7');
+        $pageTwo->assertDontSee('Member Announcement 0');
+    }
+
+    public function test_database_seeder_provides_more_announcements_than_a_member_page(): void
+    {
+        $this->seed();
+
+        $this->assertSame(8, Announcement::where('is_published', true)->count());
     }
 
     public function test_admin_dashboard_supports_search_and_pagination(): void
@@ -277,7 +358,7 @@ class GymMembershipFlowTest extends TestCase
             'account_status' => User::ACCOUNT_PENDING,
         ]);
 
-        // Halaman 1 menampilkan maksimal 10 data per halaman
+        // Halaman 1 menampilkan maksimal 5 data per halaman
         $pageOne = $this->actingAs($admin)->get(route('admin.dashboard'));
         $pageOne->assertOk();
         $pageOne->assertSee('accounts_page=2');
@@ -287,5 +368,36 @@ class GymMembershipFlowTest extends TestCase
         $search->assertOk();
         $search->assertSee('Zlatan Khusus');
         $search->assertSee('zlatan.khusus@example.test');
+    }
+
+    public function test_admin_sections_paginate_five_seeded_records_per_page(): void
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@apexfit.test')->firstOrFail();
+
+        $pageOne = $this->actingAs($admin)->get(route('admin.dashboard'));
+        $pageOne->assertOk();
+
+        foreach ([
+            'accounts' => 'accounts_page',
+            'applications' => 'applications_page',
+            'payments' => 'payments_page',
+            'announcements' => 'announcements_page',
+        ] as $paginator => $pageParameter) {
+            $pageOne->assertViewHas(
+                $paginator,
+                fn ($results): bool => $results->perPage() === 5
+                    && $results->total() > 5
+                    && $results->hasPages()
+            );
+
+            $pageTwo = $this->get(route('admin.dashboard', [$pageParameter => 2]));
+            $pageTwo->assertOk();
+            $pageTwo->assertViewHas(
+                $paginator,
+                fn ($results): bool => $results->currentPage() === 2
+                    && count($results->items()) <= 5
+            );
+        }
     }
 }

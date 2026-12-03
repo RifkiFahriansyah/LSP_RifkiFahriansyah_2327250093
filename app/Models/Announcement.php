@@ -22,6 +22,7 @@ class Announcement extends Model
         'title',
         'category',
         'content',
+        'image_path',
         'is_published',
         'published_at',
     ];
